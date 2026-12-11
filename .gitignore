@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+*.pdf
+*.pkl
+*.png
+*.jpg
+*.jpeg
+data/
+uploads/

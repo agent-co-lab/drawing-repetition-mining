@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>繰り返しパターン発掘</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ 画面1: 投入＋ふりわけ ============ -->
+<section id="screen1">
+  <header class="app-header">
+    <h1>繰り返しパターン発掘</h1>
+    <p class="subtitle">設備図面PDFを投入し、各ページの種別・種類・階をふりわけて解析します。</p>
+  </header>
+
+  <div id="drop-zone" tabindex="0" role="button" aria-label="PDFファイルを選択、またはここにドラッグ＆ドロップ">
+    <p class="drop-main">PDFをここにドラッグ＆ドロップ</p>
+    <p class="drop-sub">またはクリックしてファイルを選択（複数可）</p>
+    <input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
+  </div>
+
+  <div id="screen1-message" class="message" hidden></div>
+
+  <div id="assign-area" hidden>
+    <div class="bulk-bar" aria-label="まとめて選択と一括適用">
+      <div class="bulk-group">
+        <input type="text" id="keyword-input" placeholder="図面名称のキーワード" aria-label="図面名称のキーワード">
+        <button type="button" id="keyword-select-btn">名称に含む行を全選択</button>
+        <button type="button" id="select-all-btn">全選択</button>
+        <button type="button" id="select-none-btn">全解除</button>
+        <span id="selected-count" class="selected-count">0行選択中</span>
+      </div>
+      <div class="bulk-group">
+        <span class="bulk-label">選択行へ一括適用:</span>
+        <label>種別
+          <select id="bulk-discipline"></select>
+        </label>
+        <label>種類
+          <select id="bulk-kind"></select>
+        </label>
+        <label>階
+          <select id="bulk-floor"></select>
+        </label>
+        <button type="button" id="bulk-apply-btn" class="primary">一括適用</button>
+        <button type="button" id="bulk-clear-btn">一括クリア</button>
+      </div>
+      <p class="bulk-hint">チェックボックスは Shift+クリックで範囲選択できます。「変更しない」の項目はそのまま残ります。一括クリアは選択行を未ふりわけに戻します。</p>
+    </div>
+
+    <div class="table-wrap">
+      <table id="page-table">
+        <thead>
+          <tr>
+            <th class="col-check"><span class="visually-hidden">選択</span></th>
+            <th class="col-thumb">サムネイル</th>
+            <th>ファイル名</th>
+            <th class="col-page">ページ</th>
+            <th>図面名称</th>
+            <th>種別</th>
+            <th>種類</th>
+            <th>階</th>
+            <th>重ね合わせのペア</th>
+          </tr>
+        </thead>
+        <tbody id="page-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="analyze-row">
+      <button type="button" id="analyze-btn" class="primary large">解析を実行</button>
+      <span id="analyze-progress" class="progress" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        解析中…（ページ数により数分かかる場合があります）
+      </span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 画面2: 結果ビュー ============ -->
+<section id="screen2" hidden>
+  <div class="toolbar">
+    <button type="button" id="back-btn">← ふりわけに戻る</button>
+    <div class="toolbar-group">
+      <button type="button" id="prev-page-btn" aria-label="前のページ">◀ 前</button>
+      <select id="page-select" aria-label="表示するページ"></select>
+      <button type="button" id="next-page-btn" aria-label="次のページ">次 ▶</button>
+    </div>
+    <label class="toolbar-group">最小件数
+      <select id="min-count-select" aria-label="パターンとみなす最小件数">
+        <option value="2">2</option>
+        <option value="3" selected>3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </label>
+    <div class="toolbar-group zoom-group">
+      <button type="button" id="zoom-out-btn" aria-label="縮小">－</button>
+      <button type="button" id="zoom-fit-btn">全体表示</button>
+      <button type="button" id="zoom-in-btn" aria-label="拡大">＋</button>
+    </div>
+  </div>
+
+  <div id="warnings-bar" class="warnings" hidden></div>
+
+  <div class="layer-bar" aria-label="表示レイヤー">
+    <label class="switch-label" id="layer-leak-wrap">
+      <input type="checkbox" id="layer-leak" class="switch" checked>
+      <span>漏れ</span>
+    </label>
+    <label class="switch-label" id="layer-pipe-wrap">
+      <input type="checkbox" id="layer-pipe" class="switch">
+      <span>R/D配管</span>
+    </label>
+    <label class="switch-label" id="layer-duct-wrap">
+      <input type="checkbox" id="layer-duct" class="switch">
+      <span>ダクト</span>
+    </label>
+    <label class="switch-label" id="layer-text-wrap">
+      <input type="checkbox" id="layer-text" class="switch">
+      <span>テキスト</span>
+    </label>
+    <label class="switch-label" id="layer-grid-wrap">
+      <input type="checkbox" id="layer-grid" class="switch">
+      <span>通り芯</span>
+    </label>
+    <label class="switch-label" id="layer-exclude-invisible-wrap">
+      <input type="checkbox" id="layer-exclude-invisible" class="switch" checked>
+      <span>見えない要素を除外</span>
+    </label>
+    <span id="duct-legend" class="legend" hidden></span>
+    <span id="pipe-legend" class="legend" hidden></span>
+  </div>
+
+  <div class="result-main">
+    <div id="viewer">
+      <canvas id="drawing-canvas"></canvas>
+      <div id="viewer-status" class="viewer-status" hidden></div>
+    </div>
+    <aside id="side-panel">
+      <div id="page-info" class="page-info"></div>
+      <h2 class="group-heading">繰り返しグループ <span id="group-count-note" class="group-count-note"></span></h2>
+      <p class="group-hint">クリックで全メンバーを図面上にハイライト、もう一度クリックで解除。</p>
+      <div id="group-list"></div>
+    </aside>
+  </div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>
